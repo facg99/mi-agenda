@@ -17,11 +17,18 @@ window.claude={use:async n=>{if(n==='downloads')return downloads;if(!cfg)return 
 try{await start()}catch(e){overlay('<h2>Sin conexión</h2><p>No pude conectar con tu nube. Revisa tu internet y vuelve a abrir la agenda.</p>');return new Promise(()=>{})}
 return n==='user'?{id:async()=>user.uid}:n==='db'?db:null}};
 addEventListener('DOMContentLoaded',()=>{const base=draw;draw=function(){base();const copy=document.querySelector('[data-x=copy]');if(!copy)return;const card=copy.closest('.c');
-card.insertAdjacentHTML('beforeend','<label class="m">Restaurar una copia<input type="file" id="restore" accept=".json,application/json"></label>'+(cfg&&auth?.currentUser?'<button class="sec" id="logout">Cerrar sesión</button>':''))};draw()});
+card.insertAdjacentHTML('beforeend','<label class="m">Agregar horario de clases<input type="file" id="horario" accept=".json,application/json"></label><label class="m">Restaurar una copia<input type="file" id="restore" accept=".json,application/json"></label>'+(cfg&&auth?.currentUser?'<button class="sec" id="logout">Cerrar sesión</button>':''))};draw()});
 document.addEventListener('change',async e=>{if(e.target.id!=='restore'||!e.target.files[0])return;const msg=()=>document.getElementById('bk');
 try{const data=JSON.parse(await e.target.files[0].text());if(!data||!Array.isArray(data.tasks)||!Array.isArray(data.diary))throw 0;
 if(cfg&&!ready){msg().textContent='Espera a que cargue la nube y prueba otra vez.';return}
 if(!confirm('Se reemplazará lo que hay ahora por la copia. ¿Continuar?'))return;
 S=data;norm();save();draw();msg().textContent='Copia restaurada.'}catch(x){msg().textContent='Ese archivo no es una copia de tu agenda.'}});
+/* suma las clases de un archivo, sin borrar nada ni repetir las que ya están */
+document.addEventListener('change',async e=>{if(e.target.id!=='horario'||!e.target.files[0])return;const say=t=>{const m=document.getElementById('bk');if(m)m.textContent=t;alert(t)};
+try{const list=JSON.parse(await e.target.files[0].text()).horario;if(!Array.isArray(list)||!list.every(x=>x.f&&x.t))throw 0;
+if(cfg&&!ready){say('Espera a que cargue la nube y prueba otra vez.');return}
+const nueva=list.filter(x=>!S.tasks.some(y=>y.cl&&y.f===x.f&&y.h===x.h&&y.s===x.s));
+for(const x of nueva){const ar=x.ar||'Maestría',l=S.subs[ar]=S.subs[ar]||[];if(x.s&&!l.includes(x.s))l.push(x.s);S.tasks.push({t:x.t,f:x.f,h:x.h,s:x.s,ar,ok:false,cl:1})}
+save();draw();say(nueva.length?`Agregué ${nueva.length} clases.`:'Esas clases ya estaban.')}catch(x){say('Ese archivo no es un horario.')}});
 document.addEventListener('click',async e=>{if(e.target.id!=='logout')return;if(!confirm('¿Cerrar sesión en este teléfono?'))return;await auth.signOut();localStorage.removeItem(KEY);localStorage.removeItem(KEY+'-antes');location.reload()});
 })();
